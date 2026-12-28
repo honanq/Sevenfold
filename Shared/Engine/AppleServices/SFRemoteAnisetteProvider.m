@@ -194,6 +194,9 @@ didCompleteWithError:(NSError *)error {
     [request setValue:@"text/x-xml-plist" forHTTPHeaderField:@"Content-Type"];
     [request setValue:@"en_US" forHTTPHeaderField:@"Accept-Language"];
     [request setValue:SFAkdUserAgent forHTTPHeaderField:@"User-Agent"];
+    // Apple wants the app named on GrandSlam requests since 25 Dec 2026.
+    [request setValue:@"Xcode" forHTTPHeaderField:@"X-Apple-Client-App-Name"];
+    [request setValue:@"com.apple.dt.Xcode" forHTTPHeaderField:@"X-Apple-I-Client-Bundle-Id"];
     [request setValue:self.localUserID forHTTPHeaderField:@"X-Apple-I-MD-LU"];
     [request setValue:self.clientInfo forHTTPHeaderField:@"X-MMe-Client-Info"];
     [request setValue:self.localUserUUID.UUIDString forHTTPHeaderField:@"X-Mme-Device-Id"];
@@ -497,6 +500,17 @@ didCompleteWithError:(NSError *)error {
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"sfDeviceAnisette"];
     NSArray<NSString *> *servers = [SFAnisetteServers orderedServerURLs];
     [self fetchFromServers:servers index:0 lastError:nil completion:completion];
+}
+
+/// Drops the stored ADI identity, so the next fetch provisions a new one.
+- (void)discardIdentity {
+    self.cachedProvisioningInfo = nil;
+    self.cachedRoutingInfo = nil;
+    self.identityPinned = NO;
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    [defaults removeObjectForKey:SFAnisetteProvisioningKey];
+    [defaults removeObjectForKey:SFAnisetteRoutingInfoKey];
+    [defaults synchronize];
 }
 
 // Tries each server in order. A server gets two quick attempts before the next

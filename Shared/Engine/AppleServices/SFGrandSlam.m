@@ -34,6 +34,12 @@ struct ccrng_state *ccDRBGGetRngState(void);
 
 static NSString *const SFGSService   = @"https://gsa.apple.com/grandslam/GsService2";
 static NSString *const SFXcodeApp    = @"com.apple.gs.xcode.auth";
+// Since 25 Dec 2026 Apple answers GrandSlam "init" with -20970 ("Your account information was
+// entered incorrectly") for every Apple ID, right or wrong, unless the request names the app it
+// comes from. Naming Xcode in cpd's "capp" and in the two client headers below makes Apple look
+// at the account again, and keeps Apple handing this client Xcode's token.
+static NSString *const SFXcodeAppName  = @"Xcode";
+static NSString *const SFXcodeBundleID = @"com.apple.dt.Xcode";
 static const NSUInteger SFGSAttempts = 3;       // per request, for 5xx answers only
 static const NSTimeInterval SFGSBudget = 20;    // seconds per request, retries included
 
@@ -265,7 +271,7 @@ static NSData *SFAppTokenChecksum(NSData *sessionKey, NSString *dsid, NSArray<NS
 
 /// "cpd": client details sent inside every GrandSlam request.
 - (NSDictionary *)clientDetails {
-    NSMutableDictionary *details = [@{ @"bootstrap": @YES, @"icscrec": @YES, @"loc": NSLocale.currentLocale.localeIdentifier,
+    NSMutableDictionary *details = [@{ @"bootstrap": @YES, @"capp": SFXcodeAppName, @"icscrec": @YES, @"loc": NSLocale.currentLocale.localeIdentifier,
                                        @"pbe": @NO, @"prkgen": @YES, @"svct": @"iCloud" } mutableCopy];
     [details addEntriesFromDictionary:[self anisetteHeaders]];
     [details addEntriesFromDictionary:[self deviceHeaders]];
@@ -349,6 +355,8 @@ static NSData *SFAppTokenChecksum(NSData *sessionKey, NSString *dsid, NSArray<NS
         @"User-Agent": SFAkdUserAgent,
         @"X-Xcode-Version": @"27.0 (27A5218g)",
         @"X-Apple-App-Info": SFXcodeApp,
+        @"X-Apple-Client-App-Name": SFXcodeAppName,
+        @"X-Apple-I-Client-Bundle-Id": SFXcodeBundleID,
         @"Accept": @"*/*",
     };
     [headers enumerateKeysAndObjectsUsingBlock:^(NSString *key, NSString *value, BOOL *stop) { [request setValue:value forHTTPHeaderField:key]; }];
@@ -384,6 +392,7 @@ static NSData *SFAppTokenChecksum(NSData *sessionKey, NSString *dsid, NSArray<NS
     NSMutableDictionary *headers = [@{
         @"Content-Type": @"text/x-xml-plist", @"Accept": @"text/x-xml-plist", @"Accept-Language": @"en-us",
         @"User-Agent": SFAkdUserAgent, @"X-Apple-App-Info": SFXcodeApp, @"X-Xcode-Version": @"14.2 (14C18)",
+        @"X-Apple-Client-App-Name": SFXcodeAppName, @"X-Apple-I-Client-Bundle-Id": SFXcodeBundleID,
     } mutableCopy];
     [headers addEntriesFromDictionary:[self anisetteHeaders]];
     [headers addEntriesFromDictionary:[self deviceHeaders]];
@@ -532,7 +541,8 @@ static NSError *SFStatusError(NSDictionary *answer) {
         @"Accept-Language": @"en-us",
         @"User-Agent": SFAkdUserAgent,
         @"X-Apple-App-Info": SFXcodeApp,
-        @"X-Apple-Client-App-Name": @"Xcode",
+        @"X-Apple-Client-App-Name": SFXcodeAppName,
+        @"X-Apple-I-Client-Bundle-Id": SFXcodeBundleID,
         @"X-Xcode-Version": @"14.2 (14C18)",
         @"X-Apple-Identity-Token": identityToken,
     } mutableCopy];

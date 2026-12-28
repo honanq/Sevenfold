@@ -16,6 +16,13 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @property (nonatomic, assign, getter=isIdentityPinned) BOOL identityPinned;
 
+/**
+ Drops the stored ADI identity so the next fetch provisions a new one.
+ Apple turns down about half of newly provisioned identities with -29004;
+ a new identity is a new coin toss.
+ */
+- (void)discardIdentity;
+
 - (void)fetchAnisetteDataWithCompletion:(void (^)(NSDictionary<NSString *, NSString *> * _Nullable headers,
                                                    NSError * _Nullable error))completion;
 

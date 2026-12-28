@@ -12,6 +12,10 @@
 #import "SFLog.h"
 
 static NSString *const SFXcodeApp = @"com.apple.gs.xcode.auth";
+// Apple's ec for an anisette identity it won't sign in with ("possible environment mismatch").
+static const NSInteger SFAppleEnvironmentMismatchError = -29004;
+// New identities are a coin toss: about half are refused with -29004.
+static const NSUInteger SFMaxAnisetteIdentities = 6;
 
 @interface SFAuthentication ()
 @property (nonatomic, strong) SFGrandSlam *grandSlam;
@@ -115,6 +119,12 @@ static NSString *const SFXcodeApp = @"com.apple.gs.xcode.auth";
 /// fresh: a sign-in the user started. It may get a new anisette identity and starts a new 2FA session.
 /// Not fresh: the follow-up after a code was accepted, which must keep the same identity.
 - (void)signInAs:(NSString *)username password:(NSString *)password fresh:(BOOL)fresh completion:(SFAuthResult)completion {
+    [self signInAs:username password:password fresh:fresh identityTriesLeft:SFMaxAnisetteIdentities completion:completion];
+}
+
+/// identityTriesLeft: a fresh sign-in that Apple turns down with -29004 gets a newly
+/// provisioned anisette identity, up to this many in all.
+- (void)signInAs:(NSString *)username password:(NSString *)password fresh:(BOOL)fresh identityTriesLeft:(NSUInteger)triesLeft completion:(SFAuthResult)completion {
     [self invalidateDeveloperServicesAnisette];
     if (fresh) {
         [self forgetTwoFactorSession];
@@ -125,6 +135,15 @@ static NSString *const SFXcodeApp = @"com.apple.gs.xcode.auth";
         // From here on, login, 2FA, the token and developer requests all use this one identity.
         self.anisetteProvider.identityPinned = YES;
         [self.grandSlam loginWithUsername:username.lowercaseString password:password completion:^(NSError *error, NSString *identity, NSString *gsToken, NSString *idmsToken) {
+            // Since about 20 Dec 2026 Apple refuses about half of newly provisioned anisette
+            // identities with -29004 before looking at the password; nothing in the request
+            // changes that, but a newly provisioned identity is a new coin toss.
+            if (fresh && triesLeft > 1 && error.code == SFAppleEnvironmentMismatchError) {
+                SFLogEvent(SFLogLevelInfo, @"sign-in · Apple refused this anisette identity (-29004), provisioning another (%lu left)", (unsigned long)(triesLeft - 1));
+                [self.anisetteProvider discardIdentity];
+                [self signInAs:username password:password fresh:YES identityTriesLeft:triesLeft - 1 completion:completion];
+                return;
+            }
             if (fresh && (error.code == SFInternalLogin2FARequiredTrustedDeviceError || error.code == SFInternalLogin2FARequiredSecondaryAuthError)) {
                 self.pendingIdentity = identity;
                 self.pendingIdmsToken = idmsToken;

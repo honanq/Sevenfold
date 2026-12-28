@@ -1,0 +1,55 @@
+name: Build RootHide package
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  THEOS: ${{ github.workspace }}/theos
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          brew install ldid make dpkg
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Install roothide Theos
+        run: git clone --recursive https://github.com/roothide/theos.git "$THEOS"
+
+      - name: Install iOS 16.5 SDK
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          "$THEOS/bin/install-sdk" iPhoneOS16.5
+
+      - name: Build package
+        run: make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
+
+      - name: Inspect package
+        run: |
+          ls -la packages/
+          DEB="$(cat .theos/last_package)"
+          echo "package: $DEB"
+          shasum -a 256 "$DEB"
+          dpkg-deb -c "$DEB" | head -60 || true
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: sevenfold-roothide-deb
+          path: packages/*.deb
+          if-no-files-found: error

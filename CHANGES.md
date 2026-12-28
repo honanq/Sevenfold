@@ -1,5 +1,10 @@
 # Sevenfold changes
 
+## Unreleased — sign-in fix for Apple's 25 Dec 2026 change
+
+- Sign-in: GrandSlam requests now name the client app, which Apple has required since 25 December 2026 — without it `init` answers -20970 ("Your account information was entered incorrectly") for every Apple ID, right or wrong. The three fields Apple accepts are all sent: header `X-Apple-Client-App-Name: Xcode`, header `X-Apple-I-Client-Bundle-Id: com.apple.dt.Xcode`, and `capp: Xcode` inside the request's `cpd`. The URL-bag lookup, the two-factor requests and the anisette provisioning requests carry the same two headers.
+- Sign-in: an anisette identity Apple answers with -29004 ("possible environment mismatch") is replaced by a newly provisioned one, up to 6 identities per sign-in. Since about 20 December 2026 roughly half of newly provisioned identities get that answer; nothing in the request changes it, but a new identity is a new chance.
+
 ## Build 20261126.0644
 
 - Sign-in screen: language and Anisette servers are now reachable from the top-right (globe + gear) even while signed out, so a wrong language or an unreachable server can't strand you on the login page.

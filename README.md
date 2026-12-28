@@ -57,6 +57,20 @@ export THEOS=~/sevenfold-tools/theos
 ./packaging/build-packages.sh        # -> packages/*.deb
 ```
 
+## Build with GitHub Actions (RootHide)
+
+Pushing to `main` (or running the **Build RootHide package** workflow by hand) builds
+on a macOS runner with roothide/theos and uploads `sevenfold-roothide-deb`:
+
+```sh
+make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
+# -> packages/com.t4mag0.sevenfold_<version>_iphoneos-arm64e.deb
+```
+
+The root `Makefile` is a Theos aggregate project: it builds `app/` and `daemon/`,
+stages both into one package (`control`, `layout/`), and adds the RootHide
+`*.roothidepatch` symlinks.
+
 ## Layout
 
 | Folder | What's in it |
